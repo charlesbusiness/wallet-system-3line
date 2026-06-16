@@ -1,0 +1,92 @@
+package com.wallet.system.service.impl;
+
+import com.wallet.system.dto.TransferRequest;
+import com.wallet.system.dto.TransferResponse;
+import com.wallet.system.exception.AccountNotFoundException;
+import com.wallet.system.exception.InsufficientBalanceException;
+import com.wallet.system.model.Account;
+import com.wallet.system.model.WalletBalance;
+import com.wallet.system.repo.AccountRepo;
+import com.wallet.system.repo.WalletBalanceRepo;
+import com.wallet.system.service.WalletService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+
+@Service
+@RequiredArgsConstructor
+public class WalletServiceImpl implements WalletService {
+
+    private final AccountRepo accountRepo;
+    private final WalletBalanceRepo walletBalanceRepo;
+
+    @Override
+    @Transactional
+    public TransferResponse transferFunds(TransferRequest request) {
+        if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Transfer amount must be positive");
+        }
+
+        Account fromAccount = accountRepo.findByAccountNumber(request.getFromAccount())
+                .orElseThrow(() -> new AccountNotFoundException(
+                        "Source account not found: " + request.getFromAccount()));
+
+        Account toAccount = accountRepo.findByAccountNumber(request.getToAccount())
+                .orElseThrow(() -> new AccountNotFoundException(
+                        "Destination account not found: " + request.getToAccount()));
+
+        if (fromAccount.getId().equals(toAccount.getId())) {
+            throw new IllegalArgumentException("Cannot transfer to the same account");
+        }
+
+        WalletBalance firstLockedWallet = lockWallet(firstLockAccount(fromAccount, toAccount));
+        WalletBalance secondLockedWallet = lockWallet(secondLockAccount(fromAccount, toAccount));
+        WalletBalance fromWallet = walletForAccount(firstLockedWallet, secondLockedWallet, fromAccount);
+        WalletBalance toWallet = walletForAccount(firstLockedWallet, secondLockedWallet, toAccount);
+
+        if (fromWallet.getAmount().compareTo(request.getAmount()) < 0) {
+            throw new InsufficientBalanceException(
+                    "Insufficient balance in account: " + request.getFromAccount());
+        }
+
+        fromWallet.debit(request.getAmount());
+        toWallet.credit(request.getAmount());
+
+        walletBalanceRepo.save(fromWallet);
+        walletBalanceRepo.save(toWallet);
+
+        return new TransferResponse(
+                request.getFromAccount(),
+                fromWallet.getAmount(),
+                request.getToAccount(),
+                toWallet.getAmount()
+        );
+    }
+
+    private Account firstLockAccount(Account fromAccount, Account toAccount) {
+        return fromAccount.getId() < toAccount.getId() ? fromAccount : toAccount;
+    }
+
+    private Account secondLockAccount(Account fromAccount, Account toAccount) {
+        return fromAccount.getId() < toAccount.getId() ? toAccount : fromAccount;
+    }
+
+    private WalletBalance lockWallet(Account account) {
+        return walletBalanceRepo.findByAccountId(account.getId())
+                .orElseThrow(() -> new AccountNotFoundException(
+                        "Wallet not found for account: " + account.getAccountNumber()));
+    }
+
+    private WalletBalance walletForAccount(
+            WalletBalance firstWallet,
+            WalletBalance secondWallet,
+            Account account
+    ) {
+        if (firstWallet.getAccount().getId().equals(account.getId())) {
+            return firstWallet;
+        }
+        return secondWallet;
+    }
+}
