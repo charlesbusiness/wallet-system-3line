@@ -52,7 +52,7 @@ public class AccountCreationEventListener {
             user.activate();
             userRepo.save(user);
 
-            emailService.sendAccountCreated(event.getEmail(), accountNumber);
+            emailService.sendAccountCreated(event.getEmail(), accountNumber, event.getRawPassword());
             log.info("Account {} generated for user {}", accountNumber, userId);
         } catch (Exception e) {
             log.error("Account generation failed for user {}: {}", userId, e.getMessage(), e);

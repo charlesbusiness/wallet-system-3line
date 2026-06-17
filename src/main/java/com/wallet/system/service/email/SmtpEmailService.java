@@ -19,14 +19,14 @@ public class SmtpEmailService implements EmailService {
     private final EmailProperties emailProperties;
 
     @Override
-    public void sendAccountCreated(String to, Long accountNumber) {
+    public void sendAccountCreated(String to, Long accountNumber, String rawPassword) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true);
             helper.setFrom(emailProperties.getFrom());
             helper.setTo(to);
             helper.setSubject("Your Wallet Account Has Been Created");
-            helper.setText(buildBody(accountNumber), true);
+            helper.setText(buildBody(accountNumber, rawPassword), true);
             mailSender.send(message);
             log.info("Account creation email sent to {} for account {}", to, accountNumber);
         } catch (MessagingException e) {
@@ -35,13 +35,27 @@ public class SmtpEmailService implements EmailService {
         }
     }
 
-    private String buildBody(Long accountNumber) {
+    private String buildBody(Long accountNumber, String rawPassword) {
+        if (rawPassword != null) {
+            return """
+                    <html>
+                    <body>
+                        <h2>Welcome to Wallet System</h2>
+                        <p>Your wallet account has been created successfully.</p>
+                        <p><strong>Account Number:</strong> %d</p>
+                        <p><strong>Password:</strong> %s</p>
+                        <p>You can now use this account to send and receive transfers.</p>
+                    </body>
+                    </html>
+                    """.formatted(accountNumber, rawPassword);
+        }
         return """
                 <html>
                 <body>
                     <h2>Welcome to Wallet System</h2>
                     <p>Your wallet account has been created successfully.</p>
                     <p><strong>Account Number:</strong> %d</p>
+                    <p>Use the password you registered with to log in.</p>
                     <p>You can now use this account to send and receive transfers.</p>
                 </body>
                 </html>

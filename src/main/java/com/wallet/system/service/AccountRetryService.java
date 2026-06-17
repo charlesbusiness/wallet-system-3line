@@ -53,7 +53,7 @@ public class AccountRetryService {
                 user.activate();
                 userRepo.save(user);
 
-                emailService.sendAccountCreated(user.getEmail(), accountNumber);
+                emailService.sendAccountCreated(user.getEmail(), accountNumber, null);
                 log.info("Retry succeeded for user {} with account {}", user.getId(), accountNumber);
             } catch (Exception e) {
                 user.recordRetry();

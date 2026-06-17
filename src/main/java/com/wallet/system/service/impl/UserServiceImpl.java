@@ -13,9 +13,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
+
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
+
+    private static final String PASSWORD_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    private static final int PASSWORD_LENGTH = 12;
 
     private final UserRepo userRepo;
     private final ApplicationEventPublisher eventPublisher;
@@ -28,17 +33,17 @@ public class UserServiceImpl implements UserService {
         String phoneNumber = request.getPhoneNumber();
         String firstName = request.getFirstName();
         String lastName = request.getLastName();
-        String password = request.getPassword();
 
         if (userRepo.existsByEmail(email)) {
             throw new DuplicateResourceException("Email already exists: " + email);
         }
 
-        String encodedPassword = passwordEncoder.encode(password);
+        String rawPassword = generatePassword();
+        String encodedPassword = passwordEncoder.encode(rawPassword);
         User user = new User(email, phoneNumber, firstName, lastName, encodedPassword);
         user = userRepo.save(user);
 
-        eventPublisher.publishEvent(new AccountCreationEvent(user.getId(), user.getEmail()));
+        eventPublisher.publishEvent(new AccountCreationEvent(user.getId(), user.getEmail(), rawPassword));
 
         return new CreateUserResponse(
                 user.getId(),
@@ -46,9 +51,19 @@ public class UserServiceImpl implements UserService {
                 user.getPhoneNumber(),
                 user.getFirstName(),
                 user.getLastName(),
+                rawPassword,
                 user.getStatus(),
                 null,
                 null
         );
+    }
+
+    private String generatePassword() {
+        SecureRandom random = new SecureRandom();
+        StringBuilder sb = new StringBuilder(PASSWORD_LENGTH);
+        for (int i = 0; i < PASSWORD_LENGTH; i++) {
+            sb.append(PASSWORD_CHARS.charAt(random.nextInt(PASSWORD_CHARS.length())));
+        }
+        return sb.toString();
     }
 }

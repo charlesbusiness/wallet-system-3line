@@ -11,8 +11,10 @@ An intra-bank wallet transfer system built with Spring Boot 3.5.0. This system a
 - [Architecture](#architecture)
 - [Domain Model](#domain-model)
 - [API Reference](#api-reference)
-  - [Create User](#1-create-user--generate-account)
-  - [Transfer Funds](#2-transfer-funds)
+  - [Login](#1-login)
+  - [Create User](#2-create-user--generate-account)
+  - [List Accounts](#3-list-accounts)
+  - [Transfer Funds](#4-transfer-funds)
 - [Setup & Run](#setup--run)
 - [Testing](#testing)
 - [Design Decisions](#design-decisions)
@@ -64,6 +66,35 @@ Transfer funds between two accounts within the system.
 
 ---
 
+## Assumptions
+
+The following assumptions were made during the design and implementation of this system:
+
+### 1. Admin-Onboarded Users (Self-Registration Not Assumed)
+
+The use case does not state whether a user can onboard themselves. The system assumes an **admin onboards users**, meaning:
+
+- When an admin registers a user, the system generates a password and sends it to the user along with their account number and welcome email.
+- The user does not set their own password at registration time.
+
+### 2. Registration Endpoint Not Role-Protected
+
+The `POST /api/users` endpoint is **not protected by admin roles or authorization**. Adding role-based access control is outside the scope of this assessment, so the endpoint remains publicly accessible.
+
+### 3. Authentication Required for Transfers
+
+Before a transfer can be executed, the caller **must be authenticated**. The system enforces this via Spring Security — the `POST /api/transfers` endpoint requires a valid JWT token obtained from the `POST /api/auth/login` endpoint.
+
+### 4. Internal Transfers Only (Both Accounts in System)
+
+Transfers are **internal** — both the source and destination accounts must exist within the system. There is no integration with external banks or accounts outside this wallet system. The API validates that both `fromAccount` and `toAccount` exist before processing any transfer.
+
+### 5. Account Listing for Transfer Reference
+
+A `GET /api/accounts` endpoint lists all active accounts with their numbers and balances, so authenticated users can discover available destination accounts for transfers.
+
+---
+
 ## Tech Stack
 
 | Technology | Version / Detail |
@@ -87,7 +118,8 @@ Clean layered architecture with separation of concerns:
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                    Controller Layer                     │
-│    UserController           TransferController           │
+│  AuthController  UserController  AccountController        │
+│  TransferController                                          │
 ├─────────────────────────────────────────────────────────┤
 │                    Service Layer                         │
 │    UserService (int.)       WalletService (int.)         │
@@ -166,11 +198,16 @@ WalletServiceImpl.transferFunds()  (@Transactional)
 src/main/java/com/wallet/system/
 ├── WalletSystemApplication.java          # Entry point (@EnableAsync, @EnableScheduling)
 ├── controller/                           # REST endpoints
+│   ├── AuthController.java               # POST /api/auth/login
 │   ├── UserController.java               # POST /api/users
+│   ├── AccountController.java            # GET /api/accounts
 │   └── TransferController.java           # POST /api/transfers
 ├── dto/                                  # Request/response DTOs
 │   ├── CreateUserRequest.java            # Inbound: user creation
 │   ├── CreateUserResponse.java           # Outbound: user created
+│   ├── LoginRequest.java                 # Inbound: login
+│   ├── LoginResponse.java                # Outbound: login result
+│   ├── AccountResponse.java              # Outbound: account listing
 │   ├── TransferRequest.java              # Inbound: transfer
 │   └── TransferResponse.java             # Outbound: transfer result
 ├── exception/                            # Custom exceptions + handler
@@ -252,7 +289,48 @@ Base URL: `http://localhost:9090/api`
 
 ---
 
-### 1. Create User & Generate Account
+### 1. Login
+
+**`POST /api/auth/login`**
+
+Authenticates a user and returns a JWT token required for protected endpoints.
+
+#### Request Body
+
+```json
+{
+  "email": "jane.doe@example.com",
+  "password": "aB3xK9mQ2pL1"
+}
+```
+
+#### Success Response (200 OK)
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "email": "jane.doe@example.com",
+  "firstName": "Jane",
+  "lastName": "Doe"
+}
+```
+
+#### Error Responses
+
+| Status | Condition |
+|---|---|
+| `401 Unauthorized` | Invalid email or password |
+
+```json
+// 401 Unauthorized
+{
+  "error": "Invalid email or password"
+}
+```
+
+---
+
+### 2. Create User & Generate Account
 
 **`POST /api/users`**
 
@@ -268,6 +346,8 @@ Creates a user, generates a unique 10-digit account number, and initialises a wa
   "lastName": "Doe"
 }
 ```
+
+The password is **system-generated** — the admin does not provide one. The generated password is returned in the response and also included in the welcome email sent on account creation.
 
 #### Validation Rules
 
@@ -287,13 +367,14 @@ Creates a user, generates a unique 10-digit account number, and initialises a wa
   "phoneNumber": "08012345678",
   "firstName": "Jane",
   "lastName": "Doe",
+  "password": "aB3xK9mQ2pL1",
   "status": "PENDING",
   "accountNumber": null,
   "balance": null
 }
 ```
 
-Account generation is in progress. The user will receive an email notification with their account number once it is ready.
+Account generation is in progress. The user will receive an email notification with their generated password and account number once it is ready.
 
 #### Error Responses
 
@@ -319,11 +400,48 @@ Account generation is in progress. The user will receive an email notification w
 
 ---
 
-### 2. Transfer Funds
+### 3. List Accounts
+
+**`GET /api/accounts`**
+
+Returns all active accounts with their account numbers, account holder names, and current balances. Requires authentication.
+
+#### Headers
+
+| Header | Value |
+|---|---|
+| `Authorization` | `Bearer <jwt-token>` |
+
+#### Success Response (200 OK)
+
+```json
+[
+  {
+    "accountNumber": 1000000001,
+    "accountHolder": "Jane Doe",
+    "balance": 500.00
+  },
+  {
+    "accountNumber": 1000000002,
+    "accountHolder": "John Smith",
+    "balance": 250.00
+  }
+]
+```
+
+---
+
+### 4. Transfer Funds
 
 **`POST /api/transfers`**
 
-Transfers funds between two accounts within the system.
+Transfers funds between two accounts within the system. Requires authentication.
+
+#### Headers
+
+| Header | Value |
+|---|---|
+| `Authorization` | `Bearer <jwt-token>` |
 
 #### Request Body
 
@@ -546,12 +664,14 @@ All errors return a consistent JSON structure:
 ### Error Codes Summary
 
 | HTTP Status | Scenarios |
-|---|---|
-| `200 OK` | Successful transfer |
+|---|---|---|
+| `200 OK` | Successful transfer, account listing, login |
 | `201 Created` | Successful user creation |
 | `400 Bad Request` | Validation failure, insufficient balance, same-account transfer, non-positive amount |
+| `401 Unauthorized` | Invalid email or password |
 | `404 Not Found` | Source or destination account not found |
 | `409 Conflict` | Duplicate email, data integrity violation, concurrent modification |
+| `429 Too Many Requests` | Rate limit exceeded |
 | `500 Internal Server Error` | Unexpected errors |
 
 ---

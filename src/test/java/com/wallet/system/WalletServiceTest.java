@@ -58,8 +58,6 @@ class WalletServiceTest {
         request.setEmail("test@example.com");
         request.setPhoneNumber("08010000000");
         request.setFirstName("Test");
-        request.setPassword("password123");
-
         CreateUserResponse response = userService.createUser(request);
 
         assertNotNull(response.getUserId());
@@ -78,14 +76,12 @@ class WalletServiceTest {
         req1.setEmail("alice@example.com");
         req1.setPhoneNumber("08010000001");
         req1.setFirstName("Alice");
-        req1.setPassword("password123");
         CreateUserResponse alice = userService.createUser(req1);
 
         CreateUserRequest req2 = new CreateUserRequest();
         req2.setEmail("bob@example.com");
         req2.setPhoneNumber("08010000002");
         req2.setFirstName("Bob");
-        req2.setPassword("password123");
         CreateUserResponse bob = userService.createUser(req2);
 
         Account aliceAccount = waitForAccount(alice.getUserId());
@@ -111,13 +107,10 @@ class WalletServiceTest {
         req1.setEmail("alice2@example.com");
         req1.setPhoneNumber("08010000003");
         req1.setFirstName("Alice");
-        req1.setPassword("password123");
-
         CreateUserRequest req2 = new CreateUserRequest();
         req2.setEmail("bob2@example.com");
         req2.setPhoneNumber("08010000004");
         req2.setFirstName("Bob");
-        req2.setPassword("password123");
         CreateUserResponse bob = userService.createUser(req2);
 
         Account bobAccount = waitForAccount(bob.getUserId());
@@ -139,7 +132,6 @@ class WalletServiceTest {
         req1.setEmail("alice3@example.com");
         req1.setPhoneNumber("08010000007");
         req1.setFirstName("Alice");
-        req1.setPassword("password123");
         CreateUserResponse alice = userService.createUser(req1);
 
         waitForAccount(alice.getUserId());
@@ -160,13 +152,10 @@ class WalletServiceTest {
         req1.setEmail("charlie@example.com");
         req1.setPhoneNumber("08010000005");
         req1.setFirstName("Charlie");
-        req1.setPassword("password123");
-
         CreateUserRequest req2 = new CreateUserRequest();
         req2.setEmail("dave@example.com");
         req2.setPhoneNumber("08010000006");
         req2.setFirstName("Dave");
-        req2.setPassword("password123");
         CreateUserResponse c2 = userService.createUser(req2);
 
         Account c2Account = waitForAccount(c2.getUserId());
