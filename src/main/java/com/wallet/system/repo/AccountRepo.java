@@ -18,6 +18,6 @@ public interface AccountRepo extends JpaRepository<Account, Long> {
 
     boolean existsByAccountNumber(Long accountNumber);
 
-    @Query("SELECT a FROM Account a WHERE a.user.status = :status")
+    @Query("SELECT a FROM Account a JOIN FETCH a.user WHERE a.user.status = :status")
     List<Account> findByUserStatus(@Param("status") UserStatus status);
 }

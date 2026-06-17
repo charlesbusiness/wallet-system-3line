@@ -1,5 +1,6 @@
 package com.wallet.system.service.impl;
 
+import com.wallet.system.cache.AccountCache;
 import com.wallet.system.dto.TransferRequest;
 import com.wallet.system.dto.TransferResponse;
 import com.wallet.system.exception.AccountNotFoundException;
@@ -23,6 +24,7 @@ public class WalletServiceImpl implements WalletService {
 
     private final AccountRepo accountRepo;
     private final WalletBalanceRepo walletBalanceRepo;
+    private final AccountCache accountCache;
 
     @Override
     @Transactional
@@ -37,9 +39,11 @@ public class WalletServiceImpl implements WalletService {
             throw new IllegalArgumentException("Cannot transfer to your own account");
         }
 
-        Account toAccount = accountRepo.findByAccountNumber(request.getToAccount())
+        Account toAccount = accountCache.getByNumber(request.getToAccount())
+                .or(() -> accountRepo.findByAccountNumber(request.getToAccount()))
                 .orElseThrow(() -> new AccountNotFoundException(
                         "Destination account not found: " + request.getToAccount()));
+        accountCache.putByNumber(toAccount.getAccountNumber(), toAccount);
 
         WalletBalance firstLockedWallet = lockWallet(firstLockAccount(fromAccount, toAccount));
         WalletBalance secondLockedWallet = lockWallet(secondLockAccount(fromAccount, toAccount));
@@ -71,8 +75,11 @@ public class WalletServiceImpl implements WalletService {
             throw new IllegalStateException("User not authenticated");
         }
         String email = authentication.getName();
-        return accountRepo.findByUserEmail(email)
+        Account account = accountCache.getByEmail(email)
+                .or(() -> accountRepo.findByUserEmail(email))
                 .orElseThrow(() -> new AccountNotFoundException("No account found for authenticated user"));
+        accountCache.putByEmail(email, account);
+        return account;
     }
 
     private Account firstLockAccount(Account fromAccount, Account toAccount) {
