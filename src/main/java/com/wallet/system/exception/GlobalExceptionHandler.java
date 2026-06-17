@@ -83,7 +83,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccountLockedException.class)
     public ResponseEntity<ApiResponse<Map<String, Object>>> handleAccountLocked(AccountLockedException ex) {
-        Map<String, Object> data = Map.of("remainingLockoutMinutes", ex.getRemainingLockoutMinutes());
+        Map<String, Object> data = ex.getRemainingLockoutMinutes() > 0
+                ? Map.of("remainingLockoutMinutes", ex.getRemainingLockoutMinutes())
+                : Map.of();
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .body(ApiResponse.failure(ex.getMessage(), data));
     }
