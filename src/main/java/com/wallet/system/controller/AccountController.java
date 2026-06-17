@@ -1,6 +1,7 @@
 package com.wallet.system.controller;
 
 import com.wallet.system.dto.AccountResponse;
+import com.wallet.system.dto.ApiResponse;
 import com.wallet.system.model.Account;
 import com.wallet.system.model.User;
 import com.wallet.system.model.UserStatus;
@@ -25,7 +26,7 @@ public class AccountController {
     private final WalletBalanceRepo walletBalanceRepo;
 
     @GetMapping("/accounts")
-    public ResponseEntity<List<AccountResponse>> listAccounts() {
+    public ResponseEntity<ApiResponse<List<AccountResponse>>> listAccounts() {
         List<Account> accounts = accountRepo.findByUserStatus(UserStatus.ACTIVE);
 
         List<AccountResponse> response = accounts.stream()
@@ -39,6 +40,6 @@ public class AccountController {
                 })
                 .toList();
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success("Accounts retrieved successfully", response));
     }
 }

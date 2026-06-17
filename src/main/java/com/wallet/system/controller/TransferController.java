@@ -1,6 +1,7 @@
 package com.wallet.system.controller;
 
 import com.wallet.system.config.annotation.RateLimit;
+import com.wallet.system.dto.ApiResponse;
 import com.wallet.system.dto.TransferRequest;
 import com.wallet.system.dto.TransferResponse;
 import com.wallet.system.service.WalletService;
@@ -18,8 +19,8 @@ public class TransferController {
 
     @RateLimit(capacity = 10, refillPerMinute = 5)
     @PostMapping("/transfers")
-    public ResponseEntity<TransferResponse> transferFunds(@Valid @RequestBody TransferRequest request) {
+    public ResponseEntity<ApiResponse<TransferResponse>> transferFunds(@Valid @RequestBody TransferRequest request) {
         TransferResponse result = walletService.transferFunds(request);
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success("Transfer completed successfully", result));
     }
 }

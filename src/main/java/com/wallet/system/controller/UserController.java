@@ -1,6 +1,7 @@
 package com.wallet.system.controller;
 
 import com.wallet.system.config.annotation.RateLimit;
+import com.wallet.system.dto.ApiResponse;
 import com.wallet.system.dto.CreateUserRequest;
 import com.wallet.system.dto.CreateUserResponse;
 import com.wallet.system.service.UserService;
@@ -19,8 +20,9 @@ public class UserController {
 
     @RateLimit(capacity = 3, refillPerMinute = 1)
     @PostMapping("/users")
-    public ResponseEntity<CreateUserResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
+    public ResponseEntity<ApiResponse<CreateUserResponse>> createUser(@Valid @RequestBody CreateUserRequest request) {
         CreateUserResponse response = userService.createUser(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("User created successfully", response));
     }
 }
