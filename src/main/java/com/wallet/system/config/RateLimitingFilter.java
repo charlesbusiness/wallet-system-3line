@@ -1,5 +1,6 @@
 package com.wallet.system.config;
 
+import com.wallet.system.security.JwtTokenProvider;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.Refill;
@@ -7,10 +8,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -18,8 +17,6 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-@Component
-@Order(1)
 public class RateLimitingFilter extends OncePerRequestFilter {
 
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
@@ -28,17 +25,20 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     private final int transferRefillPerMinute;
     private final int defaultCapacity;
     private final int defaultRefillPerMinute;
+    private final JwtTokenProvider jwtTokenProvider;
 
     public RateLimitingFilter(
-            @Value("${app.rate-limit.transfer.capacity:10}") int transferCapacity,
-            @Value("${app.rate-limit.transfer.refill-per-minute:5}") int transferRefillPerMinute,
-            @Value("${app.rate-limit.default.capacity:20}") int defaultCapacity,
-            @Value("${app.rate-limit.default.refill-per-minute:10}") int defaultRefillPerMinute
+            int transferCapacity,
+            int transferRefillPerMinute,
+            int defaultCapacity,
+            int defaultRefillPerMinute,
+            JwtTokenProvider jwtTokenProvider
     ) {
         this.transferCapacity = transferCapacity;
         this.transferRefillPerMinute = transferRefillPerMinute;
         this.defaultCapacity = defaultCapacity;
         this.defaultRefillPerMinute = defaultRefillPerMinute;
+        this.jwtTokenProvider = jwtTokenProvider;
     }
 
     @Override
@@ -60,8 +60,11 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
     private String resolveBucketKey(HttpServletRequest request) {
         String authHeader = request.getHeader("Authorization");
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            return authHeader.substring(7);
+        if (StringUtils.hasText(authHeader) && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7);
+            if (jwtTokenProvider.validateToken(token)) {
+                return jwtTokenProvider.getEmailFromToken(token);
+            }
         }
         return request.getRemoteAddr();
     }
