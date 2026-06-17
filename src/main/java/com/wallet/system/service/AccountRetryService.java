@@ -14,7 +14,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -51,17 +50,13 @@ public class AccountRetryService {
                 WalletBalance walletBalance = new WalletBalance(account);
                 walletBalanceRepo.save(walletBalance);
 
-                user.setStatus(UserStatus.ACTIVE);
-                user.setRetryCount(0);
-                user.setLastRetryAt(null);
+                user.activate();
                 userRepo.save(user);
 
                 emailService.sendAccountCreated(user.getEmail(), accountNumber);
                 log.info("Retry succeeded for user {} with account {}", user.getId(), accountNumber);
             } catch (Exception e) {
-                int retryCount = user.getRetryCount() == null ? 0 : user.getRetryCount();
-                user.setRetryCount(retryCount + 1);
-                user.setLastRetryAt(LocalDateTime.now());
+                user.recordRetry();
                 if (user.getRetryCount() >= MAX_RETRIES) {
                     log.warn("User {} exhausted retries. Account generation permanently failed.", user.getId());
                 }

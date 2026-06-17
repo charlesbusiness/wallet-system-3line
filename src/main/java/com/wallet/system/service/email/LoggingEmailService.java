@@ -1,11 +1,9 @@
 package com.wallet.system.service.email;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.stereotype.Service;
 
 @Service
-@ConditionalOnMissingBean(EmailService.class)
 @Slf4j
 public class LoggingEmailService implements EmailService {
 

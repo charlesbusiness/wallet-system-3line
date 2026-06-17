@@ -13,9 +13,6 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 public class TransferRequest {
 
-    @NotNull(message = "Source account is required")
-    private Long fromAccount;
-
     @NotNull(message = "Destination account is required")
     private Long toAccount;
 

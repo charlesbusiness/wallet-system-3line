@@ -392,11 +392,19 @@ Transfers funds between two accounts within the system.
 - Java 17 or later
 - Maven (or use the included wrapper `./mvnw`)
 
-### Build
+### Quick Start (Portable — no Docker)
+
+Build once, run anywhere:
 
 ```bash
-./mvnw clean package
+# Build the fat JAR
+./mvnw clean package -DskipTests
+
+# Run on any machine with Java 17+
+java -jar target/system-0.0.1-SNAPSHOT.jar
 ```
+
+The server starts on **port 9090** using the default H2 in-memory database. No external services required.
 
 ### Run Tests
 
@@ -404,19 +412,24 @@ Transfers funds between two accounts within the system.
 ./mvnw test
 ```
 
-### Run the Application
+### Run via Maven (development)
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-The server starts on **port 9090**.
+### Run via Docker Compose (PostgreSQL)
 
-### H2 Console
+```bash
+cp .env.example .env
+docker compose up --build
+```
 
-The H2 in-memory database console is available at:
+This starts PostgreSQL + the app. The app connects to the `db` service using the credentials in `.env`.
 
-**URL:** `http://localhost:9090/h2-console`
+### H2 Console (local mode only)
+
+Available at `http://localhost:9090/h2-console` when running locally with H2.
 
 | Setting | Value |
 |---|---|

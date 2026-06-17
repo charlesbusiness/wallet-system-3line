@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-@ConditionalOnProperty("app.email.smtp.host")
+@ConditionalOnProperty("app.email.enabled")
 @Slf4j
 public class SmtpEmailService implements EmailService {
 

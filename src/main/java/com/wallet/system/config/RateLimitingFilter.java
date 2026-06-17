@@ -1,0 +1,81 @@
+package com.wallet.system.config;
+
+import io.github.bucket4j.Bandwidth;
+import io.github.bucket4j.Bucket;
+import io.github.bucket4j.Refill;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+@Component
+@Order(1)
+public class RateLimitingFilter extends OncePerRequestFilter {
+
+    private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+
+    private final int transferCapacity;
+    private final int transferRefillPerMinute;
+    private final int defaultCapacity;
+    private final int defaultRefillPerMinute;
+
+    public RateLimitingFilter(
+            @Value("${app.rate-limit.transfer.capacity:10}") int transferCapacity,
+            @Value("${app.rate-limit.transfer.refill-per-minute:5}") int transferRefillPerMinute,
+            @Value("${app.rate-limit.default.capacity:20}") int defaultCapacity,
+            @Value("${app.rate-limit.default.refill-per-minute:10}") int defaultRefillPerMinute
+    ) {
+        this.transferCapacity = transferCapacity;
+        this.transferRefillPerMinute = transferRefillPerMinute;
+        this.defaultCapacity = defaultCapacity;
+        this.defaultRefillPerMinute = defaultRefillPerMinute;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+
+        String key = resolveBucketKey(request);
+
+        Bucket bucket = buckets.computeIfAbsent(key, k -> createBucket(request));
+
+        if (bucket.tryConsume(1)) {
+            chain.doFilter(request, response);
+        } else {
+            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+            response.setContentType("application/json");
+            response.getWriter().write("{\"error\":\"Too many requests. Please try again later.\"}");
+        }
+    }
+
+    private String resolveBucketKey(HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            return authHeader.substring(7);
+        }
+        return request.getRemoteAddr();
+    }
+
+    private Bucket createBucket(HttpServletRequest request) {
+        String path = request.getRequestURI();
+
+        Bandwidth limit;
+        if (path.contains("/wallet/transfer")) {
+            limit = Bandwidth.classic(transferCapacity, Refill.greedy(transferRefillPerMinute, Duration.ofMinutes(1)));
+        } else {
+            limit = Bandwidth.classic(defaultCapacity, Refill.greedy(defaultRefillPerMinute, Duration.ofMinutes(1)));
+        }
+
+        return Bucket.builder().addLimit(limit).build();
+    }
+}

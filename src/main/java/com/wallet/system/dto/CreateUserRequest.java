@@ -25,4 +25,8 @@ public class CreateUserRequest {
     
     @Size(max = 50, message = "Last name must not exceed 50 characters")    
     private String lastName;
+
+    @NotBlank(message = "Password is required")
+    @Size(min = 8, message = "Password must be at least 8 characters")
+    private String password;
 }

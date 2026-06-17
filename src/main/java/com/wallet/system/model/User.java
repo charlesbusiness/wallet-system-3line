@@ -4,14 +4,12 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "users")
 @Getter
-@Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User {
 
@@ -38,12 +36,33 @@ public class User {
 
     private LocalDateTime lastRetryAt;
 
-    public User(String email, String phoneNumber, String firstName, String lastName) {
+    @Column(nullable = false)
+    private String password;
+
+    public User(String email, String phoneNumber, String firstName, String lastName, String password) {
         this.email = email;
         this.phoneNumber = phoneNumber;
         this.firstName = firstName;
         this.lastName = lastName;
+        this.password = password;
         this.status = UserStatus.PENDING;
         this.retryCount = 0;
+    }
+
+    public void activate() {
+        this.status = UserStatus.ACTIVE;
+        this.retryCount = 0;
+        this.lastRetryAt = null;
+    }
+
+    public void fail() {
+        this.status = UserStatus.FAILED;
+        this.retryCount = (this.retryCount == null ? 0 : this.retryCount) + 1;
+        this.lastRetryAt = LocalDateTime.now();
+    }
+
+    public void recordRetry() {
+        this.retryCount = (this.retryCount == null ? 0 : this.retryCount) + 1;
+        this.lastRetryAt = LocalDateTime.now();
     }
 }

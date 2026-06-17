@@ -10,6 +10,8 @@ import com.wallet.system.repo.AccountRepo;
 import com.wallet.system.repo.WalletBalanceRepo;
 import com.wallet.system.service.WalletService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,17 +31,15 @@ public class WalletServiceImpl implements WalletService {
             throw new IllegalArgumentException("Transfer amount must be positive");
         }
 
-        Account fromAccount = accountRepo.findByAccountNumber(request.getFromAccount())
-                .orElseThrow(() -> new AccountNotFoundException(
-                        "Source account not found: " + request.getFromAccount()));
+        Account fromAccount = getAuthenticatedUserAccount();
+
+        if (fromAccount.getAccountNumber().equals(request.getToAccount())) {
+            throw new IllegalArgumentException("Cannot transfer to your own account");
+        }
 
         Account toAccount = accountRepo.findByAccountNumber(request.getToAccount())
                 .orElseThrow(() -> new AccountNotFoundException(
                         "Destination account not found: " + request.getToAccount()));
-
-        if (fromAccount.getId().equals(toAccount.getId())) {
-            throw new IllegalArgumentException("Cannot transfer to the same account");
-        }
 
         WalletBalance firstLockedWallet = lockWallet(firstLockAccount(fromAccount, toAccount));
         WalletBalance secondLockedWallet = lockWallet(secondLockAccount(fromAccount, toAccount));
@@ -48,7 +48,7 @@ public class WalletServiceImpl implements WalletService {
 
         if (fromWallet.getAmount().compareTo(request.getAmount()) < 0) {
             throw new InsufficientBalanceException(
-                    "Insufficient balance in account: " + request.getFromAccount());
+                    "Insufficient balance in account: " + fromAccount.getAccountNumber());
         }
 
         fromWallet.debit(request.getAmount());
@@ -58,11 +58,21 @@ public class WalletServiceImpl implements WalletService {
         walletBalanceRepo.save(toWallet);
 
         return new TransferResponse(
-                request.getFromAccount(),
+                fromAccount.getAccountNumber(),
                 fromWallet.getAmount(),
-                request.getToAccount(),
+                toAccount.getAccountNumber(),
                 toWallet.getAmount()
         );
+    }
+
+    private Account getAuthenticatedUserAccount() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new IllegalStateException("User not authenticated");
+        }
+        String email = authentication.getName();
+        return accountRepo.findByUserEmail(email)
+                .orElseThrow(() -> new AccountNotFoundException("No account found for authenticated user"));
     }
 
     private Account firstLockAccount(Account fromAccount, Account toAccount) {
