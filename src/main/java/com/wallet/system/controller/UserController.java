@@ -1,5 +1,6 @@
 package com.wallet.system.controller;
 
+import com.wallet.system.config.annotation.RateLimit;
 import com.wallet.system.dto.CreateUserRequest;
 import com.wallet.system.dto.CreateUserResponse;
 import com.wallet.system.service.UserService;
@@ -16,6 +17,7 @@ public class UserController {
 
     private final UserService userService;
 
+    @RateLimit(capacity = 3, refillPerMinute = 1)
     @PostMapping("/users")
     public ResponseEntity<CreateUserResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
         CreateUserResponse response = userService.createUser(request);

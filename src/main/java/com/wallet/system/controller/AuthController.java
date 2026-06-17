@@ -1,5 +1,6 @@
 package com.wallet.system.controller;
 
+import com.wallet.system.config.annotation.RateLimit;
 import com.wallet.system.dto.LoginRequest;
 import com.wallet.system.dto.LoginResponse;
 import com.wallet.system.service.AuthService;
@@ -19,6 +20,7 @@ public class AuthController {
 
     private final AuthService authService;
 
+    @RateLimit(capacity = 5, refillPerMinute = 2)
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
         try {
