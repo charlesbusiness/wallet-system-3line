@@ -17,10 +17,16 @@ public class JwtTokenProvider {
     private final SecretKey secretKey;
     private final long expirationMs;
 
+    private static final int MIN_SECRET_LENGTH = 32;
+
     public JwtTokenProvider(
             @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.expiration-ms:86400000}") long expirationMs
     ) {
+        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_LENGTH) {
+            throw new IllegalArgumentException(
+                    "JWT secret must be at least " + MIN_SECRET_LENGTH + " bytes (256 bits)");
+        }
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMs = expirationMs;
     }

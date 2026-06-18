@@ -41,6 +41,9 @@ public class UserServiceImpl implements UserService {
         if (userRepo.existsByEmail(email)) {
             throw new DuplicateResourceException("Email already exists: " + email);
         }
+        if (userRepo.existsByPhoneNumber(phoneNumber)) {
+            throw new DuplicateResourceException("Phone number already exists: " + phoneNumber);
+        }
 
         String rawPassword = generatePassword();
         String encodedPassword = passwordEncoder.encode(rawPassword);
