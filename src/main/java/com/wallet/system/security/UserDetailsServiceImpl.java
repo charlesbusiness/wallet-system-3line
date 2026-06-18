@@ -28,13 +28,13 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         User user = userRepo.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
 
-        UserDetails userDetails = new org.springframework.security.core.userdetails.User(
+        AuthenticatedUser authenticatedUser = new AuthenticatedUser(
                 user.getEmail(),
                 user.getPassword(),
-                Collections.emptyList()
+                user.getTokenVersion()
         );
 
-        userDetailsCache.put(email, userDetails);
-        return userDetails;
+        userDetailsCache.put(email, authenticatedUser);
+        return authenticatedUser;
     }
 }

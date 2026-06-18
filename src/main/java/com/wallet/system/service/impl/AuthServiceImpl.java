@@ -1,6 +1,7 @@
 package com.wallet.system.service.impl;
 
 import com.wallet.system.cache.LoginAttemptCache;
+import com.wallet.system.cache.UserDetailsCache;
 import com.wallet.system.dto.request.ChangePasswordRequest;
 import com.wallet.system.dto.request.LoginRequest;
 import com.wallet.system.dto.response.LoginResponse;
@@ -28,6 +29,7 @@ public class AuthServiceImpl implements AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final UserRepo userRepo;
     private final LoginAttemptCache loginAttemptCache;
+    private final UserDetailsCache userDetailsCache;
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
 
@@ -68,6 +70,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         loginAttemptCache.clear(email);
+        userDetailsCache.evict(email);
 
         if (user.isPasswordChangeRequired()) {
             if (user.isDefaultPasswordExpired()) {
@@ -79,7 +82,9 @@ public class AuthServiceImpl implements AuthService {
             return LoginResponse.passwordChangeRequired(user.getEmail(), user.getFirstName(), user.getLastName());
         }
 
-        String token = jwtTokenProvider.generateToken(user.getEmail());
+        user.incrementTokenVersion();
+        userRepo.save(user);
+        String token = jwtTokenProvider.generateToken(user.getEmail(), user.getTokenVersion());
         return new LoginResponse(token, user.getEmail(), user.getFirstName(), user.getLastName(), false);
     }
 
@@ -94,5 +99,6 @@ public class AuthServiceImpl implements AuthService {
 
         user.changePassword(passwordEncoder.encode(request.getNewPassword()));
         userRepo.save(user);
+        userDetailsCache.evict(user.getEmail());
     }
 }

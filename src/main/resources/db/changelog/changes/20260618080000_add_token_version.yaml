@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: '20260618080000'
+      author: system
+      changes:
+        - addColumn:
+            tableName: users
+            columns:
+              - column:
+                  name: token_version
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false

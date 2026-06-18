@@ -54,6 +54,7 @@ When SMTP email is not configured, generated passwords are written to log files 
 
 - **User creation** — Admin creates a user; system generates a password and 10-digit account number. Account provisioning runs asynchronously with scheduled retry (up to 3 attempts). User receives email/log notification on completion.
 - **JWT authentication** — Stateless auth via `POST /api/auth/login`. Returns a JWT token for protected endpoints.
+- **Token invalidation on re-login** — Each login increments the user's `tokenVersion` stored in the JWT claims. The `JwtAuthenticationFilter` compares the token's version against the user's current version on every request. Re-logging in invalidates all previously issued tokens, preventing token reuse.
 - **Login attempt tracking & lockout** — Failed attempts tracked in a Caffeine cache (configurable max attempts and lockout duration). Locked accounts are rejected with `429 Too Many Requests`.
 - **Password expiry & forced reset** — System-generated passwords expire after a configurable number of days (`app.password.default-expiry-days`). Expired default passwords are silently renewed and re-emailed on login. Users must call `POST /api/auth/change-password` to set a permanent password.
 - **Fund transfers** — Ordered pessimistic write locks (by account ID) prevent deadlocks. Optimistic locking (`@Version`) serves as a fallback. Validates balance, account existence, and self-transfers.

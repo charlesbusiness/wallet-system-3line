@@ -41,6 +41,8 @@ public class User {
 
     private LocalDateTime passwordExpiresAt;
 
+    private int tokenVersion = 0;
+
     public User(String email, String phoneNumber, String firstName, String lastName, String password) {
         this.email = email;
         this.phoneNumber = phoneNumber;
@@ -71,6 +73,11 @@ public class User {
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
         this.passwordExpiresAt = null;
+        this.tokenVersion++;
+    }
+
+    public void incrementTokenVersion() {
+        this.tokenVersion++;
     }
 
     public void activate() {
