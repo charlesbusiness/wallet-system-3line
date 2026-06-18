@@ -2,12 +2,13 @@ package com.wallet.system;
 
 import com.wallet.system.dto.request.CreateUserRequest;
 import com.wallet.system.dto.response.CreateUserResponse;
+import com.wallet.system.dto.request.FundingRequest;
+import com.wallet.system.dto.response.FundingResponse;
 import com.wallet.system.dto.request.TransferRequest;
 import com.wallet.system.dto.response.TransferResponse;
 import com.wallet.system.exception.AccountNotFoundException;
 import com.wallet.system.exception.InsufficientBalanceException;
 import com.wallet.system.model.Account;
-import com.wallet.system.model.WalletBalance;
 import com.wallet.system.repo.AccountRepo;
 import com.wallet.system.repo.UserRepo;
 import com.wallet.system.repo.WalletBalanceRepo;
@@ -25,7 +26,10 @@ import org.springframework.test.annotation.DirtiesContext;
 
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.Optional;
 
+import static org.awaitility.Awaitility.await;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
@@ -53,28 +57,20 @@ class WalletServiceImplTest {
     }
 
     @Test
-    void transferFunds_shouldTransferBalanceBetweenAccounts() throws Exception {
-        CreateUserRequest req1 = new CreateUserRequest();
-        req1.setEmail("alice@example.com");
-        req1.setPhoneNumber("08010000001");
-        req1.setFirstName("Alice");
-        CreateUserResponse alice = userService.createUser(req1);
-
-        CreateUserRequest req2 = new CreateUserRequest();
-        req2.setEmail("bob@example.com");
-        req2.setPhoneNumber("08010000002");
-        req2.setFirstName("Bob");
-        CreateUserResponse bob = userService.createUser(req2);
+    void transferFunds_shouldTransferBalanceBetweenAccounts() {
+        CreateUserResponse alice = createUser("alice@example.com", "08010000001", "Alice");
+        CreateUserResponse bob = createUser("bob@example.com", "08010000002", "Bob");
 
         Account aliceAccount = waitForAccount(alice.getUserId());
-        Account bobAccount = waitForAccount(bob.getUserId());
-
-        fundAccount(aliceAccount.getAccountNumber(), BigDecimal.valueOf(500));
 
         authenticateAs("alice@example.com");
 
+        FundingRequest funding = new FundingRequest();
+        funding.setAmount(BigDecimal.valueOf(500));
+        walletService.fundAccount(funding);
+
         TransferRequest transfer = new TransferRequest();
-        transfer.setToAccount(bobAccount.getAccountNumber());
+        transfer.setToAccount(waitForAccount(bob.getUserId()).getAccountNumber());
         transfer.setAmount(BigDecimal.valueOf(100));
 
         TransferResponse result = walletService.transferFunds(transfer);
@@ -84,37 +80,24 @@ class WalletServiceImplTest {
     }
 
     @Test
-    void transferFunds_shouldFailWhenInsufficientBalance() throws Exception {
-        CreateUserRequest req1 = new CreateUserRequest();
-        req1.setEmail("alice2@example.com");
-        req1.setPhoneNumber("08010000003");
-        req1.setFirstName("Alice");
-        CreateUserRequest req2 = new CreateUserRequest();
-        req2.setEmail("bob2@example.com");
-        req2.setPhoneNumber("08010000004");
-        req2.setFirstName("Bob");
-        CreateUserResponse bob = userService.createUser(req2);
+    void transferFunds_shouldFailWhenInsufficientBalance() {
+        CreateUserResponse alice = createUser("alice2@example.com", "08010000003", "Alice");
+        createUser("bob2@example.com", "08010000004", "Bob");
 
-        Account bobAccount = waitForAccount(bob.getUserId());
-
+        waitForAccount(alice.getUserId());
         authenticateAs("alice2@example.com");
 
         TransferRequest transfer = new TransferRequest();
-        transfer.setToAccount(bobAccount.getAccountNumber());
+        transfer.setToAccount(waitForAccount(getUserId("bob2@example.com")).getAccountNumber());
         transfer.setAmount(BigDecimal.valueOf(100));
 
-        assertThrows(InsufficientBalanceException.class, () -> {
-            walletService.transferFunds(transfer);
-        });
+        assertThrows(InsufficientBalanceException.class, () ->
+                walletService.transferFunds(transfer));
     }
 
     @Test
-    void transferFunds_shouldFailForNonExistentAccount() throws Exception {
-        CreateUserRequest req1 = new CreateUserRequest();
-        req1.setEmail("alice3@example.com");
-        req1.setPhoneNumber("08010000007");
-        req1.setFirstName("Alice");
-        CreateUserResponse alice = userService.createUser(req1);
+    void transferFunds_shouldFailForNonExistentAccount() {
+        CreateUserResponse alice = createUser("alice3@example.com", "08010000007", "Alice");
 
         waitForAccount(alice.getUserId());
         authenticateAs("alice3@example.com");
@@ -123,41 +106,64 @@ class WalletServiceImplTest {
         transfer.setToAccount(9999999999L);
         transfer.setAmount(BigDecimal.valueOf(100));
 
-        assertThrows(AccountNotFoundException.class, () -> {
-            walletService.transferFunds(transfer);
-        });
+        assertThrows(AccountNotFoundException.class, () ->
+                walletService.transferFunds(transfer));
     }
 
     @Test
-    void transferFunds_shouldFailForNegativeAmount() throws Exception {
-        CreateUserRequest req1 = new CreateUserRequest();
-        req1.setEmail("charlie@example.com");
-        req1.setPhoneNumber("08010000005");
-        req1.setFirstName("Charlie");
-        CreateUserRequest req2 = new CreateUserRequest();
-        req2.setEmail("dave@example.com");
-        req2.setPhoneNumber("08010000006");
-        req2.setFirstName("Dave");
-        CreateUserResponse c2 = userService.createUser(req2);
+    void transferFunds_shouldFailForNegativeAmount() {
+        CreateUserResponse charlie = createUser("charlie@example.com", "08010000005", "Charlie");
+        CreateUserResponse dave = createUser("dave@example.com", "08010000006", "Dave");
 
-        Account c2Account = waitForAccount(c2.getUserId());
-
+        waitForAccount(charlie.getUserId());
         authenticateAs("charlie@example.com");
 
         TransferRequest transfer = new TransferRequest();
-        transfer.setToAccount(c2Account.getAccountNumber());
+        transfer.setToAccount(waitForAccount(dave.getUserId()).getAccountNumber());
         transfer.setAmount(BigDecimal.valueOf(-50));
 
-        assertThrows(IllegalArgumentException.class, () -> {
-            walletService.transferFunds(transfer);
-        });
+        assertThrows(IllegalArgumentException.class, () ->
+                walletService.transferFunds(transfer));
     }
 
-    private void fundAccount(Long accountNumber, BigDecimal amount) {
-        Account account = accountRepo.findByAccountNumber(accountNumber).orElseThrow();
-        WalletBalance wallet = walletBalanceRepo.findByAccount(account).orElseThrow();
-        wallet.credit(amount);
-        walletBalanceRepo.save(wallet);
+    @Test
+    void fundAccount_shouldCreditWallet() {
+        CreateUserResponse alice = createUser("fund@example.com", "08010000008", "Fund");
+        waitForAccount(alice.getUserId());
+
+        authenticateAs("fund@example.com");
+
+        FundingRequest funding = new FundingRequest();
+        funding.setAmount(BigDecimal.valueOf(200));
+
+        FundingResponse result = walletService.fundAccount(funding);
+        assertEquals(new BigDecimal("200.00"), result.getNewBalance());
+    }
+
+    @Test
+    void fundAccount_shouldFailForNonPositiveAmount() {
+        CreateUserResponse alice = createUser("fund2@example.com", "08010000009", "Fund2");
+        waitForAccount(alice.getUserId());
+
+        authenticateAs("fund2@example.com");
+
+        FundingRequest funding = new FundingRequest();
+        funding.setAmount(BigDecimal.valueOf(0));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                walletService.fundAccount(funding));
+    }
+
+    private CreateUserResponse createUser(String email, String phone, String firstName) {
+        CreateUserRequest request = new CreateUserRequest();
+        request.setEmail(email);
+        request.setPhoneNumber(phone);
+        request.setFirstName(firstName);
+        return userService.createUser(request);
+    }
+
+    private Long getUserId(String email) {
+        return userRepo.findByEmail(email).orElseThrow().getId();
     }
 
     private void authenticateAs(String email) {
@@ -167,15 +173,11 @@ class WalletServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(auth);
     }
 
-    private Account waitForAccount(Long userId) throws InterruptedException {
-        for (int i = 0; i < 50; i++) {
-            var opt = accountRepo.findByUserEmail(
-                    userRepo.findById(userId).orElseThrow().getEmail());
-            if (opt.isPresent()) {
-                return opt.get();
-            }
-            Thread.sleep(100);
-        }
-        throw new RuntimeException("Account not created for user " + userId + " within timeout");
+    private Account waitForAccount(Long userId) {
+        String email = userRepo.findById(userId).orElseThrow().getEmail();
+        return await().atMost(5, SECONDS).until(
+                () -> accountRepo.findByUserEmail(email),
+                Optional::isPresent
+        ).get();
     }
 }

@@ -1,5 +1,7 @@
 package com.wallet.system.config.annotation;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.wallet.system.exception.RateLimitExceededException;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
@@ -15,20 +17,22 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.Duration;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 @Aspect
 @Component
 public class RateLimitAspect {
 
-    private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+    private final Cache<String, Bucket> buckets = Caffeine.newBuilder()
+            .expireAfterAccess(15, TimeUnit.MINUTES)
+            .maximumSize(10_000)
+            .build();
 
     @Around("@annotation(rateLimit)")
     public Object applyRateLimit(ProceedingJoinPoint jp, RateLimit rateLimit) throws Throwable {
         String key = resolveKey() + ":" + jp.getSignature().getDeclaringTypeName() + "." + jp.getSignature().getName();
 
-        Bucket bucket = buckets.computeIfAbsent(key, k -> {
+        Bucket bucket = buckets.get(key, k -> {
             Bandwidth limit = Bandwidth.classic(
                     rateLimit.capacity(),
                     Refill.greedy(rateLimit.refillPerMinute(), Duration.ofMinutes(1)));

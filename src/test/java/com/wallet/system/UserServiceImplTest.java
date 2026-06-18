@@ -14,7 +14,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
+import static org.awaitility.Awaitility.await;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
@@ -34,7 +37,7 @@ class UserServiceImplTest {
     private UserRepo userRepo;
 
     @Test
-    void createUser_shouldCreateUserAccountAndWallet() throws Exception {
+    void createUser_shouldCreateUserAccountAndWallet() {
         CreateUserRequest request = new CreateUserRequest();
         request.setEmail("test@example.com");
         request.setPhoneNumber("08010000000");
@@ -51,15 +54,11 @@ class UserServiceImplTest {
         assertEquals(new BigDecimal("0.00"), wallet.getAmount());
     }
 
-    private Account waitForAccount(Long userId) throws InterruptedException {
-        for (int i = 0; i < 50; i++) {
-            var opt = accountRepo.findByUserEmail(
-                    userRepo.findById(userId).orElseThrow().getEmail());
-            if (opt.isPresent()) {
-                return opt.get();
-            }
-            Thread.sleep(100);
-        }
-        throw new RuntimeException("Account not created for user " + userId + " within timeout");
+    private Account waitForAccount(Long userId) {
+        String email = userRepo.findById(userId).orElseThrow().getEmail();
+        return await().atMost(5, SECONDS).until(
+                () -> accountRepo.findByUserEmail(email),
+                Optional::isPresent
+        ).get();
     }
 }

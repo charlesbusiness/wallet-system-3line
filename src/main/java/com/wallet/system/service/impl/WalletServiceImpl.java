@@ -10,6 +10,7 @@ import com.wallet.system.dto.request.TransferRequest;
 import com.wallet.system.dto.response.TransferResponse;
 import com.wallet.system.exception.AccountNotFoundException;
 import com.wallet.system.exception.InsufficientBalanceException;
+import com.wallet.system.exception.SelfTransferException;
 import com.wallet.system.model.Account;
 import com.wallet.system.model.User;
 import com.wallet.system.model.UserStatus;
@@ -58,7 +59,7 @@ public class WalletServiceImpl implements WalletService {
         Account fromAccount = getAuthenticatedUserAccount();
 
         if (fromAccount.getAccountNumber().equals(request.getToAccount())) {
-            throw new IllegalArgumentException("Cannot transfer to your own account");
+            throw new SelfTransferException("Cannot transfer to your own account");
         }
 
         Account toAccount = accountCache.getByNumber(request.getToAccount())
@@ -82,6 +83,8 @@ public class WalletServiceImpl implements WalletService {
 
         walletBalanceRepo.save(fromWallet);
         walletBalanceRepo.save(toWallet);
+
+        accountListCache.invalidate("list");
 
         return new TransferResponse(
                 fromAccount.getAccountNumber(),

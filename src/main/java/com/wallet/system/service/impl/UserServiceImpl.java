@@ -56,7 +56,6 @@ public class UserServiceImpl implements UserService {
                 user.getPhoneNumber(),
                 user.getFirstName(),
                 user.getLastName(),
-                rawPassword,
                 user.getStatus(),
                 null,
                 null

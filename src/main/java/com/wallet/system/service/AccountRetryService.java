@@ -1,18 +1,12 @@
 package com.wallet.system.service;
 
-import com.wallet.system.model.Account;
 import com.wallet.system.model.User;
 import com.wallet.system.model.UserStatus;
-import com.wallet.system.model.WalletBalance;
-import com.wallet.system.repo.AccountRepo;
 import com.wallet.system.repo.UserRepo;
-import com.wallet.system.repo.WalletBalanceRepo;
-import com.wallet.system.service.email.EmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -24,13 +18,9 @@ public class AccountRetryService {
     private static final int MAX_RETRIES = 3;
 
     private final UserRepo userRepo;
-    private final AccountRepo accountRepo;
-    private final WalletBalanceRepo walletBalanceRepo;
-    private final AccountNumberGenerator accountNumberGenerator;
-    private final EmailService emailService;
+    private final AccountProvisioningService accountProvisioningService;
 
     @Scheduled(fixedRateString = "${app.account.retry.interval:60000}")
-    @Transactional
     public void retryFailedAccounts() {
         List<User> failedUsers = userRepo.findByStatusAndRetryCountLessThan(
                 UserStatus.FAILED, MAX_RETRIES);
@@ -43,18 +33,8 @@ public class AccountRetryService {
 
         for (User user : failedUsers) {
             try {
-                Long accountNumber = accountNumberGenerator.generate();
-                Account account = new Account(accountNumber, user);
-                account = accountRepo.save(account);
-
-                WalletBalance walletBalance = new WalletBalance(account);
-                walletBalanceRepo.save(walletBalance);
-
-                user.activate();
-                userRepo.save(user);
-
-                emailService.sendAccountCreated(user.getEmail(), accountNumber, null);
-                log.info("Retry succeeded for user {} with account {}", user.getId(), accountNumber);
+                accountProvisioningService.provision(user.getId(), user.getEmail(), null);
+                log.info("Retry succeeded for user {}", user.getId());
             } catch (Exception e) {
                 user.recordRetry();
                 if (user.getRetryCount() >= MAX_RETRIES) {

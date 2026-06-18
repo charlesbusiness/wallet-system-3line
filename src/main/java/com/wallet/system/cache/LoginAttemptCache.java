@@ -26,16 +26,7 @@ public class LoginAttemptCache {
     }
 
     public int incrementAndGet(String email) {
-        return Optional.ofNullable(cache.getIfPresent(email))
-                .map(count -> {
-                    int next = count + 1;
-                    cache.put(email, next);
-                    return next;
-                })
-                .orElseGet(() -> {
-                    cache.put(email, 1);
-                    return 1;
-                });
+        return cache.asMap().merge(email, 1, Integer::sum);
     }
 
     public int getAttemptCount(String email) {

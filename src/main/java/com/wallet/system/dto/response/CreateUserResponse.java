@@ -16,7 +16,6 @@ public class CreateUserResponse {
     private String phoneNumber;
     private String firstName;
     private String lastName;
-    private String password;
     private UserStatus status;
     private Long accountNumber;
     private BigDecimal balance;

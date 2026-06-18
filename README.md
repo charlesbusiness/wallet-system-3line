@@ -31,6 +31,10 @@ A `GET /api/accounts` endpoint lists all active accounts with their numbers and 
 
 All transfers use a single currency. No FX conversion is needed.
 
+### 7. System-Generated Passwords Logged in Plaintext (End-to-End Testing)
+
+When SMTP email is not configured, generated passwords are written to log files in plaintext via the `LoggingEmailService` fallback. This is a deliberate design choice to facilitate end-to-end testing in environments where email delivery is unavailable (e.g., local development, CI). In production, enabling SMTP (`APP_EMAIL_ENABLED=true`) sends the password via email only without logging it.
+
 ## Technology Used
 
 | Technology | Version |

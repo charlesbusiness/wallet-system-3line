@@ -27,6 +27,7 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(message, response));
     }
 
+    @RateLimit(capacity = 5, refillPerMinute = 2)
     @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
         authService.changePassword(request);

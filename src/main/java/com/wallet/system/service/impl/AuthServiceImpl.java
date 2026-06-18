@@ -6,6 +6,7 @@ import com.wallet.system.dto.request.LoginRequest;
 import com.wallet.system.dto.response.LoginResponse;
 import com.wallet.system.exception.AccountLockedException;
 import com.wallet.system.exception.InvalidLoginException;
+import com.wallet.system.exception.InvalidPasswordException;
 import com.wallet.system.model.User;
 import com.wallet.system.repo.UserRepo;
 import com.wallet.system.security.JwtTokenProvider;
@@ -33,6 +34,9 @@ public class AuthServiceImpl implements AuthService {
     @Value("${app.login.max-attempts:5}")
     private int maxLoginAttempts;
 
+    @Value("${app.login.lockout-duration-minutes:15}")
+    private long lockoutDurationMinutes;
+
     @Value("${app.password.default-expiry-days:7}")
     private int defaultExpiryDays;
 
@@ -41,7 +45,7 @@ public class AuthServiceImpl implements AuthService {
         String email = request.getEmail();
 
         if (loginAttemptCache.getAttemptCount(email) >= maxLoginAttempts) {
-            throw new AccountLockedException(0);
+            throw new AccountLockedException(lockoutDurationMinutes);
         }
 
         User user = userRepo.findByEmail(email).orElse(null);
@@ -58,7 +62,7 @@ public class AuthServiceImpl implements AuthService {
         } catch (BadCredentialsException e) {
             int count = loginAttemptCache.incrementAndGet(email);
             if (count >= maxLoginAttempts) {
-                throw new AccountLockedException(0);
+                throw new AccountLockedException(lockoutDurationMinutes);
             }
             throw new InvalidLoginException(maxLoginAttempts - count);
         }
@@ -85,7 +89,7 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
-            throw new IllegalArgumentException("Current password is incorrect");
+            throw new InvalidPasswordException("Current password is incorrect");
         }
 
         user.changePassword(passwordEncoder.encode(request.getNewPassword()));
