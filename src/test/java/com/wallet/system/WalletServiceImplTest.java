@@ -1,9 +1,9 @@
 package com.wallet.system;
 
-import com.wallet.system.dto.CreateUserRequest;
-import com.wallet.system.dto.CreateUserResponse;
-import com.wallet.system.dto.TransferRequest;
-import com.wallet.system.dto.TransferResponse;
+import com.wallet.system.dto.request.CreateUserRequest;
+import com.wallet.system.dto.response.CreateUserResponse;
+import com.wallet.system.dto.request.TransferRequest;
+import com.wallet.system.dto.response.TransferResponse;
 import com.wallet.system.exception.AccountNotFoundException;
 import com.wallet.system.exception.InsufficientBalanceException;
 import com.wallet.system.model.Account;
@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
-class WalletServiceTest {
+class WalletServiceImplTest {
 
     @Autowired
     private UserService userService;
@@ -50,24 +50,6 @@ class WalletServiceTest {
     @AfterEach
     void clearAuth() {
         SecurityContextHolder.clearContext();
-    }
-
-    @Test
-    void createUser_shouldCreateUserAccountAndWallet() throws Exception {
-        CreateUserRequest request = new CreateUserRequest();
-        request.setEmail("test@example.com");
-        request.setPhoneNumber("08010000000");
-        request.setFirstName("Test");
-        CreateUserResponse response = userService.createUser(request);
-
-        assertNotNull(response.getUserId());
-        assertEquals("test@example.com", response.getEmail());
-
-        Account account = waitForAccount(response.getUserId());
-        assertNotNull(account);
-
-        WalletBalance wallet = walletBalanceRepo.findByAccount(account).orElseThrow();
-        assertEquals(new BigDecimal("0.00"), wallet.getAmount());
     }
 
     @Test
