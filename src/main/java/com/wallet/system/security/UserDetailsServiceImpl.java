@@ -30,8 +30,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
         AuthenticatedUser authenticatedUser = new AuthenticatedUser(
                 user.getEmail(),
-                user.getPassword(),
-                user.getTokenVersion()
+                user.getPassword()
         );
 
         userDetailsCache.put(email, authenticatedUser);

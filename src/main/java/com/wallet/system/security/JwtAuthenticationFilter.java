@@ -1,5 +1,6 @@
 package com.wallet.system.security;
 
+import com.wallet.system.repo.UserRepo;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +22,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final UserDetailsService userDetailsService;
+    private final UserRepo userRepo;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -28,24 +30,36 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = extractToken(request);
 
-        if (StringUtils.hasText(token) && jwtTokenProvider.validateToken(token)) {
-            String email = jwtTokenProvider.getEmailFromToken(token);
-            int tokenVersion = jwtTokenProvider.getTokenVersionFromToken(token);
-            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
-
-            if (userDetails instanceof AuthenticatedUser authenticatedUser
-                    && authenticatedUser.getTokenVersion() == tokenVersion) {
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-            } else {
-                SecurityContextHolder.clearContext();
-            }
-        } else {
-            SecurityContextHolder.clearContext();
+        if (!StringUtils.hasText(token)) {
+            chain.doFilter(request, response);
+            return;
         }
 
-        chain.doFilter(request, response);
+        if (!jwtTokenProvider.validateToken(token)) {
+            writeError(response, "Invalid or expired token");
+            return;
+        }
+
+        String email = jwtTokenProvider.getEmailFromToken(token);
+        int tokenVersion = jwtTokenProvider.getTokenVersionFromToken(token);
+        UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+
+        if (userDetails instanceof AuthenticatedUser
+                && userRepo.findTokenVersionByEmail(email) == tokenVersion) {
+            UsernamePasswordAuthenticationToken authentication =
+                    new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+            chain.doFilter(request, response);
+        } else {
+            writeError(response, "Invalid or expired token");
+        }
+    }
+
+    private void writeError(HttpServletResponse response, String message) throws IOException {
+        SecurityContextHolder.clearContext();
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json");
+        response.getWriter().write("{\"status\":false,\"message\":\"" + message + "\",\"data\":null}");
     }
 
     private String extractToken(HttpServletRequest request) {

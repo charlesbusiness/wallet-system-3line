@@ -20,6 +20,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -43,6 +44,7 @@ public class AuthServiceImpl implements AuthService {
     private int defaultExpiryDays;
 
     @Override
+    @Transactional
     public LoginResponse login(LoginRequest request) {
         String email = request.getEmail();
 
@@ -50,7 +52,7 @@ public class AuthServiceImpl implements AuthService {
             throw new AccountLockedException(lockoutDurationMinutes);
         }
 
-        User user = userRepo.findByEmail(email).orElse(null);
+        User user = userRepo.findByEmailWithLock(email).orElse(null);
 
         if (user == null) {
             loginAttemptCache.incrementAndGet(email);
