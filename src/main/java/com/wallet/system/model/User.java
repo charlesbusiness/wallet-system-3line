@@ -39,6 +39,8 @@ public class User {
     @Column(nullable = false)
     private String password;
 
+    private LocalDateTime passwordExpiresAt;
+
     public User(String email, String phoneNumber, String firstName, String lastName, String password) {
         this.email = email;
         this.phoneNumber = phoneNumber;
@@ -47,6 +49,28 @@ public class User {
         this.password = password;
         this.status = UserStatus.PENDING;
         this.retryCount = 0;
+    }
+
+    public void initExpiry(int defaultExpiryDays) {
+        this.passwordExpiresAt = LocalDateTime.now().plusDays(defaultExpiryDays);
+    }
+
+    public boolean isPasswordChangeRequired() {
+        return passwordExpiresAt != null;
+    }
+
+    public boolean isDefaultPasswordExpired() {
+        return passwordExpiresAt != null && passwordExpiresAt.isBefore(LocalDateTime.now());
+    }
+
+    public void renewDefaultPassword(String encodedPassword, int expiryDays) {
+        this.password = encodedPassword;
+        this.passwordExpiresAt = LocalDateTime.now().plusDays(expiryDays);
+    }
+
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
+        this.passwordExpiresAt = null;
     }
 
     public void activate() {

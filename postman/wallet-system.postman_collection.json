@@ -17,7 +17,9 @@
                 "exec": [
                   "if (pm.response.code === 200) {",
                   "    var json = pm.response.json();",
-                  "    pm.collectionVariables.set('jwt_token', json.token);",
+                  "    if (json.data && json.data.token) {",
+                  "        pm.collectionVariables.set('jwt_token', json.data.token);",
+                  "    }",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -38,7 +40,7 @@
               "host": ["{{base_url}}"],
               "path": ["auth", "login"]
             },
-            "description": "Authenticate a user and receive a JWT token. The token is automatically saved to the `jwt_token` collection variable for use in subsequent requests."
+            "description": "Authenticate a user and receive a JWT token. The token is automatically saved to the `jwt_token` collection variable for use in subsequent requests. If the user still has a default system-generated password, the response will include `passwordChangeRequired: true` and no token — the user must call Change Password first."
           },
           "response": [
             {
@@ -48,16 +50,73 @@
               "header": [
                 { "key": "Content-Type", "value": "application/json" }
               ],
-              "body": "{\n  \"token\": \"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJqYW5lLmRvZUBleGFtcGxlLmNvbSIsImlhdCI6MTcxODY0MDAwMCwiZXhwIjoxNzE4NzI2NDAwfQ.example\",\n  \"email\": \"jane.doe@example.com\",\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Doe\"\n}"
+              "body": "{\n  \"status\": true,\n  \"message\": \"Login successful\",\n  \"data\": {\n    \"token\": \"eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJqYW5lLmRvZUBleGFtcGxlLmNvbSJ9.example\",\n    \"email\": \"jane.doe@example.com\",\n    \"firstName\": \"Jane\",\n    \"lastName\": \"Doe\",\n    \"passwordChangeRequired\": false\n  }\n}"
             },
             {
-              "name": "Unauthorized (401)",
+              "name": "Password Change Required (200)",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"status\": true,\n  \"message\": \"Password change required\",\n  \"data\": {\n    \"token\": null,\n    \"email\": \"jane.doe@example.com\",\n    \"firstName\": \"Jane\",\n    \"lastName\": \"Doe\",\n    \"passwordChangeRequired\": true\n  }\n}"
+            },
+            {
+              "name": "Invalid Credentials (401)",
               "status": "Unauthorized",
               "code": 401,
               "header": [
                 { "key": "Content-Type", "value": "application/json" }
               ],
-              "body": "{\n  \"error\": \"Invalid email or password\"\n}"
+              "body": "{\n  \"status\": false,\n  \"message\": \"Invalid email or password\",\n  \"data\": {\n    \"remainingAttempts\": 4\n  }\n}"
+            },
+            {
+              "name": "Account Locked (429)",
+              "status": "Too Many Requests",
+              "code": 429,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"status\": false,\n  \"message\": \"Account is locked due to too many failed login attempts. Please try again later.\",\n  \"data\": {}\n}"
+            }
+          ]
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jane.doe@example.com\",\n  \"currentPassword\": \"aB3xK9mQ2pL1\",\n  \"newPassword\": \"MySecurePass123!\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/change-password",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "change-password"]
+            },
+            "description": "Change the user's password. Requires the current password for verification. After a successful change, subsequent logins will return a full JWT token."
+          },
+          "response": [
+            {
+              "name": "Success (200)",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"status\": true,\n  \"message\": \"Password changed successfully\",\n  \"data\": null\n}"
+            },
+            {
+              "name": "Bad Request (400)",
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"status\": false,\n  \"message\": \"Current password is incorrect\",\n  \"data\": null\n}"
             }
           ]
         }
@@ -92,7 +151,7 @@
               "header": [
                 { "key": "Content-Type", "value": "application/json" }
               ],
-              "body": "{\n  \"userId\": 1,\n  \"email\": \"jane.doe@example.com\",\n  \"phoneNumber\": \"08012345678\",\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Doe\",\n  \"password\": \"aB3xK9mQ2pL1\",\n  \"status\": \"PENDING\",\n  \"accountNumber\": null,\n  \"balance\": null\n}"
+              "body": "{\n  \"status\": true,\n  \"message\": \"User created successfully\",\n  \"data\": {\n    \"userId\": 1,\n    \"email\": \"jane.doe@example.com\",\n    \"firstName\": \"Jane\",\n    \"lastName\": \"Doe\",\n    \"password\": \"aB3xK9mQ2pL1\",\n    \"status\": \"PENDING\",\n    \"accountNumber\": null,\n    \"balance\": null\n  }\n}"
             },
             {
               "name": "Conflict (409)",
@@ -101,7 +160,7 @@
               "header": [
                 { "key": "Content-Type", "value": "application/json" }
               ],
-              "body": "{\n  \"error\": \"Email already exists: jane.doe@example.com\"\n}"
+              "body": "{\n  \"status\": false,\n  \"message\": \"Email already exists: jane.doe@example.com\",\n  \"data\": null\n}"
             }
           ]
         }
@@ -132,7 +191,38 @@
               "header": [
                 { "key": "Content-Type", "value": "application/json" }
               ],
-              "body": "[\n  {\n    \"accountNumber\": 1000000001,\n    \"accountHolder\": \"Jane Doe\",\n    \"balance\": 500.00\n  },\n  {\n    \"accountNumber\": 1000000002,\n    \"accountHolder\": \"John Smith\",\n    \"balance\": 250.00\n  }\n]"
+              "body": "{\n  \"status\": true,\n  \"message\": \"Accounts retrieved successfully\",\n  \"data\": [\n    {\n      \"accountNumber\": 1000000001,\n      \"accountHolder\": \"Jane Doe\",\n      \"balance\": 500.00\n    },\n    {\n      \"accountNumber\": 1000000002,\n      \"accountHolder\": \"John Smith\",\n      \"balance\": 250.00\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Fund Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 500.00\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/accounts/fund",
+              "host": ["{{base_url}}"],
+              "path": ["accounts", "fund"]
+            },
+            "description": "Deposit funds into the authenticated user's own account. The account is resolved from the JWT — no account number needed in the request body."
+          },
+          "response": [
+            {
+              "name": "Success (200)",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"status\": true,\n  \"message\": \"Account funded successfully\",\n  \"data\": {\n    \"accountNumber\": 1000000001,\n    \"newBalance\": 500.00\n  }\n}"
             }
           ]
         }
@@ -168,7 +258,7 @@
               "header": [
                 { "key": "Content-Type", "value": "application/json" }
               ],
-              "body": "{\n  \"fromAccount\": 1000000001,\n  \"fromBalance\": 250.00,\n  \"toAccount\": 1000000002,\n  \"toBalance\": 500.00\n}"
+              "body": "{\n  \"status\": true,\n  \"message\": \"Transfer completed successfully\",\n  \"data\": {\n    \"fromAccount\": 1000000001,\n    \"fromBalance\": 250.00,\n    \"toAccount\": 1000000002,\n    \"toBalance\": 500.00\n  }\n}"
             },
             {
               "name": "Bad Request (400) - Insufficient Balance",
@@ -177,16 +267,16 @@
               "header": [
                 { "key": "Content-Type", "value": "application/json" }
               ],
-              "body": "{\n  \"error\": \"Insufficient balance in account: 1000000001\"\n}"
+              "body": "{\n  \"status\": false,\n  \"message\": \"Insufficient balance in account: 1000000001\",\n  \"data\": null\n}"
             },
             {
-              "name": "Not Found (404)",
-              "status": "Not Found",
-              "code": 404,
+              "name": "Unprocessable (422) - Destination Not Found",
+              "status": "Unprocessable Entity",
+              "code": 422,
               "header": [
                 { "key": "Content-Type", "value": "application/json" }
               ],
-              "body": "{\n  \"error\": \"Destination account not found: 9999999999\"\n}"
+              "body": "{\n  \"status\": false,\n  \"message\": \"Destination account not found: 9999999999\",\n  \"data\": null\n}"
             },
             {
               "name": "Conflict (409) - Concurrent Modification",
@@ -195,7 +285,7 @@
               "header": [
                 { "key": "Content-Type", "value": "application/json" }
               ],
-              "body": "{\n  \"error\": \"Wallet balance changed during transfer. Please retry.\"\n}"
+              "body": "{\n  \"status\": false,\n  \"message\": \"Wallet balance changed during transfer. Please retry.\",\n  \"data\": null\n}"
             }
           ]
         }

@@ -2,8 +2,8 @@ package com.wallet.system.controller;
 
 import com.wallet.system.config.annotation.RateLimit;
 import com.wallet.system.dto.ApiResponse;
-import com.wallet.system.dto.CreateUserRequest;
-import com.wallet.system.dto.CreateUserResponse;
+import com.wallet.system.dto.request.CreateUserRequest;
+import com.wallet.system.dto.response.CreateUserResponse;
 import com.wallet.system.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

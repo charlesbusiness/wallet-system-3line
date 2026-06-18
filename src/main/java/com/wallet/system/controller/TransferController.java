@@ -2,8 +2,8 @@ package com.wallet.system.controller;
 
 import com.wallet.system.config.annotation.RateLimit;
 import com.wallet.system.dto.ApiResponse;
-import com.wallet.system.dto.TransferRequest;
-import com.wallet.system.dto.TransferResponse;
+import com.wallet.system.dto.request.TransferRequest;
+import com.wallet.system.dto.response.TransferResponse;
 import com.wallet.system.service.WalletService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
